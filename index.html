@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ملخّص الصوت</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e293b">
+<style>
+body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:16px}
+h1{text-align:center}
+button{width:100%;padding:14px;margin:8px 0;font-size:18px;border:0;border-radius:10px;background:#3b82f6;color:#fff}
+.box{background:#1e293b;border-radius:10px;padding:12px;min-height:80px;white-space:pre-wrap}
+footer{text-align:center;margin-top:24px;font-size:13px;color:#94a3b8}
+</style>
+</head>
+<body>
+<h1>ملخّص الصوت</h1>
+<button id="btn">ابدأ التسجيل</button>
+<h3>النص</h3>
+<div class="box" id="text"></div>
+<button id="sum">لخّص</button>
+<h3>الملخص</h3>
+<div class="box" id="out"></div>
+<footer>© 2026 المطور تيسير بركات. جميع الحقوق محفوظة.</footer>
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec, on = false, full = "";
+const btn = document.getElementById('btn');
+const text = document.getElementById('text');
+const out = document.getElementById('out');
+
+if (!SR) {
+  btn.disabled = true;
+  text.textContent = 'المتصفح لا يدعم التعرف على الصوت، استخدم كروم.';
+} else {
+  rec = new SR();
+  rec.lang = 'ar-SA';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) full += t + '. ';
+      else interim += t;
+    }
+    text.textContent = full + interim;
+  };
+  rec.onend = () => { if (on) rec.start(); };
+  btn.onclick = () => {
+    on = !on;
+    if (on) { rec.start(); btn.textContent = 'إيقاف'; }
+    else { rec.stop(); btn.textContent = 'ابدأ التسجيل'; }
+  };
+}
+
+document.getElementById('sum').onclick = () => { out.textContent = summarize(full); };
+
+function summarize(t) {
+  const s = t.split(/[.!؟?\n]+/).map(x => x.trim()).filter(x => x.length > 15);
+  if (s.length <= 3) return s.join('. ');
+  const re = /[\u0600-\u06FFa-z]{3,}/gi;
+  const f = {};
+  (t.match(re) || []).forEach(w => { w = w.toLowerCase(); f[w] = (f[w] || 0) + 1; });
+  const sc = s.map((x, i) => ({
+    x, i,
+    v: (x.match(re) || []).reduce((a, w) => a + (f[w.toLowerCase()] || 0), 0) / Math.sqrt(x.length)
+  }));
+  return sc.sort((a, b) => b.v - a.v).slice(0, 3)
+    .sort((a, b) => a.i - b.i).map(o => o.x).join('. ') + '.';
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
